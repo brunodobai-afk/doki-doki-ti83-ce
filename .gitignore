@@ -1,0 +1,7 @@
+bin/
+obj/
+_extracted/
+tools/build_tmp/
+tools/__pycache__/
+*.b83
+SEND_TO_CALC/
