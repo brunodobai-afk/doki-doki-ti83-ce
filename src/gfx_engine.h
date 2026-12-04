@@ -128,6 +128,7 @@ void gfx_draw_round_rect(int16_t x, int16_t y, int16_t w, int16_t h,
 void gfx_draw_sprite_chunks(const uint16_t *aids, uint8_t count, int16_t ox, int16_t oy);
 void gfx_draw_gui(uint8_t gui_id, int16_t x, int16_t y);
 void gfx_draw_gui_offset(uint8_t gui_id, int16_t ox, int16_t oy);
+void gfx_draw_pose_at(uint16_t pose_id, int16_t ax, int16_t ay);
 
 /* Scene composition (to gfx_vbuffer) & transitions (to gfx_vram) */
 void gfx_scene_reset(void);

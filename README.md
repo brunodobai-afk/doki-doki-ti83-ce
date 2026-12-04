@@ -39,7 +39,7 @@ Play the **entire story from start to finish** right on your graphing calculator
 | **`[fenetre]`** (`Skip`) | Toggle fast-skip mode *(respects Act 3 noskip rules)* |
 | **`[zoom]`** (`Auto`) | Toggle auto-advance mode |
 | **`[trace]`** or **`[annul]`** | Open Pause / 3-Slot Save & Load menu |
-| **`[graphe]`** (`Files`) | Open DDLC Virtual File System (`characters/*.chr`, `hxppy thxughts.png`, secret `.txt` notes) |
+| **`[graphe]`** (`Files`) | Open DDLC Virtual File System (`characters/*.chr`, secrets, & **`reset`** whole-game button) |
 | **`[suppr]`** (`Del`) | Delete selected `.chr` file inside `[Files]` *(delete `monika.chr` in Act 3 to progress!)* |
 | **`[alpha]`** or **`[var]`** | Hide / show dialogue box to view full-screen artwork & CGs |
 

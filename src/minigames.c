@@ -186,6 +186,76 @@ void ui_show_name_entry(char *out_name, uint8_t max_len) {
 /* -------------------------------------------------------------------------
  * Poem Minigame (20 Words, Hopping Stickers, Glitch Easter Eggs)
  * ------------------------------------------------------------------------- */
+static void draw_poem_round(uint8_t round, const uint16_t *picks, uint8_t sel,
+                            uint8_t pt, uint8_t ch, uint8_t glitch_slot,
+                            uint8_t hop_girl, int8_t hop_dy) {
+    char hdr[24];
+    uint8_t i;
+
+    gfx_BlitBuffer();
+
+    /* Progress indicator at top right of notebook */
+    sprintf(hdr, "%u/20", round);
+    font_draw_str(FONT_POEM, hdr, 252, 16, PAL4_PAPER_INK);
+
+    /* Girl stickers at bottom of notebook (only picked girl jumps during hop!) */
+    if (pt == 0) {
+        int8_t sdy = (hop_girl == 0) ? hop_dy : 0;
+        int8_t ndy = (hop_girl == 1) ? hop_dy : 0;
+        int8_t ydy = (hop_girl == 2) ? hop_dy : 0;
+        gfx_draw_gui(hop_girl == 0 ? GUI_S_STICKER_2 : GUI_S_STICKER_1, 24, 170 + sdy);
+        gfx_draw_gui(hop_girl == 1 ? GUI_N_STICKER_2 : GUI_N_STICKER_1, 82, 172 + ndy);
+        gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_2 : GUI_Y_STICKER_1, 140, 170 + ydy);
+    } else if (pt == 2) {
+        int8_t ndy = (hop_girl == 1) ? hop_dy : 0;
+        int8_t ydy = (hop_girl == 2) ? hop_dy : 0;
+        gfx_draw_gui(hop_girl == 1 ? GUI_N_STICKER_2 : GUI_N_STICKER_1, 62, 172 + ndy);
+        if (glitch_slot != 255) {
+            gfx_draw_gui(GUI_Y_STICKER_1_BROKEN, 128, 160);
+        } else if (ch >= 2 && (rand() % 6) == 0) {
+            gfx_draw_gui(GUI_Y_STICKER_2G, 128, 170);
+        } else if (ch >= 2) {
+            gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_CUT_2 : GUI_Y_STICKER_CUT_1,
+                         128, 170 + ydy);
+        } else {
+            gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_2 : GUI_Y_STICKER_1,
+                         128, 170 + ydy);
+        }
+        if ((rand() % 9) == 0) {
+            gfx_draw_gui(GUI_M_STICKER_1, 224, 188);
+        }
+    } else {
+        int8_t mdy = (hop_girl == 3) ? hop_dy : 0;
+        gfx_draw_gui(hop_girl == 3 ? GUI_M_STICKER_2 : GUI_M_STICKER_1, 135, 172 + mdy);
+    }
+
+    /* Draw 2 columns x 5 words */
+    for (i = 0; i < 10; i++) {
+        uint8_t ws, wn, wy;
+        const char *wstr;
+        int16_t wx = (i < 5) ? 48 : 174;
+        int16_t wy_pos = 40 + (int16_t)(i % 5) * 24;
+        uint8_t act = (i == sel);
+        char gbuf[12];
+
+        gfx_get_poemword(picks[i], &ws, &wn, &wy, &wstr);
+        if (pt == 3) {
+            wstr = "Monika";
+        } else if (i == glitch_slot) {
+            uint8_t k;
+            for (k = 0; k < 7; k++) gbuf[k] = (char)(128 + (rand() % 64));
+            gbuf[7] = 0;
+            wstr = gbuf;
+        }
+
+        if (act) {
+            gfx_draw_round_rect(wx - 8, wy_pos - 2, 114, 20, COL_TB_FILL, COL_PINK);
+        }
+        font_draw_str((i == glitch_slot) ? FONT_EDITED : FONT_POEM,
+                      wstr, wx, wy_pos, PAL4_PAPER_INK);
+    }
+}
+
 void ui_poem_game(uint8_t transition) {
     uint8_t round = 0;
     uint16_t s_tot = 0, n_tot = 0, y_tot = 0;
@@ -193,7 +263,6 @@ void ui_poem_game(uint8_t transition) {
     uint8_t ch = (uint8_t)(g_vm.vars[V_CHAPTER] > 0 ? g_vm.vars[V_CHAPTER] : 1);
     uint8_t pt = g_save.playthrough;
     uint8_t bg = (pt == 3) ? BG_NOTEBOOK_GLITCH : BG_NOTEBOOK;
-    uint8_t hop_girl = 255;
 
     uint16_t picks[10];
     uint8_t glitch_slot = 255;
@@ -223,68 +292,7 @@ void ui_poem_game(uint8_t transition) {
         glitch_slot = (pt == 2 && (rand() % 40) == 0) ? (uint8_t)(rand() % 10) : 255;
 
         while (1) {
-            char hdr[24];
-            gfx_BlitBuffer();
-
-            /* Progress indicator at top right of notebook */
-            sprintf(hdr, "%u/20", round);
-            font_draw_str(FONT_POEM, hdr, 252, 16, PAL4_PAPER_INK);
-
-            /* Girl stickers at bottom of notebook */
-            if (pt == 0) {
-                gfx_draw_gui(hop_girl == 0 ? GUI_S_STICKER_2 : GUI_S_STICKER_1,
-                             24, hop_girl == 0 ? 156 : 170);
-                gfx_draw_gui(hop_girl == 1 ? GUI_N_STICKER_2 : GUI_N_STICKER_1,
-                             82, hop_girl == 1 ? 158 : 172);
-                gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_2 : GUI_Y_STICKER_1,
-                             140, hop_girl == 2 ? 156 : 170);
-            } else if (pt == 2) {
-                gfx_draw_gui(hop_girl == 1 ? GUI_N_STICKER_2 : GUI_N_STICKER_1,
-                             62, hop_girl == 1 ? 158 : 172);
-                if (glitch_slot != 255) {
-                    gfx_draw_gui(GUI_Y_STICKER_1_BROKEN, 128, 160);
-                } else if (ch >= 2 && (rand() % 6) == 0) {
-                    gfx_draw_gui(GUI_Y_STICKER_2G, 128, 170);
-                } else if (ch >= 2) {
-                    gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_CUT_2 : GUI_Y_STICKER_CUT_1,
-                                 128, hop_girl == 2 ? 156 : 170);
-                } else {
-                    gfx_draw_gui(hop_girl == 2 ? GUI_Y_STICKER_2 : GUI_Y_STICKER_1,
-                                 128, hop_girl == 2 ? 156 : 170);
-                }
-                if ((rand() % 9) == 0) {
-                    gfx_draw_gui(GUI_M_STICKER_1, 224, 188);
-                }
-            } else {
-                gfx_draw_gui(hop_girl == 3 ? GUI_M_STICKER_2 : GUI_M_STICKER_1,
-                             135, hop_girl == 3 ? 160 : 172);
-            }
-
-            /* Draw 2 columns x 5 words */
-            for (i = 0; i < 10; i++) {
-                uint8_t ws, wn, wy;
-                const char *wstr;
-                int16_t wx = (i < 5) ? 48 : 174;
-                int16_t wy_pos = 40 + (int16_t)(i % 5) * 24;
-                uint8_t act = (i == sel);
-                char gbuf[12];
-
-                gfx_get_poemword(picks[i], &ws, &wn, &wy, &wstr);
-                if (pt == 3) {
-                    wstr = "Monika";
-                } else if (i == glitch_slot) {
-                    uint8_t k;
-                    for (k = 0; k < 7; k++) gbuf[k] = (char)(128 + (rand() % 64));
-                    gbuf[7] = 0;
-                    wstr = gbuf;
-                }
-
-                if (act) {
-                    gfx_draw_round_rect(wx - 8, wy_pos - 2, 114, 20, COL_TB_FILL, COL_PINK);
-                }
-                font_draw_str((i == glitch_slot) ? FONT_EDITED : FONT_POEM,
-                              wstr, wx, wy_pos, PAL4_PAPER_INK);
-            }
+            draw_poem_round(round, picks, sel, pt, ch, glitch_slot, 255, 0);
 
             input_wait_release();
             while (1) {
@@ -309,14 +317,17 @@ void ui_poem_game(uint8_t transition) {
                     if (pt == 3) picked_girl = 3;
                     else if (pt == 2) picked_girl = (wy >= wn) ? 2 : 1;
                     else picked_girl = (ws >= wn && ws >= wy) ? 0 : (wn >= wy ? 1 : 2);
-                    hop_girl = picked_girl;
                     goto picked;
                 }
                 msleep(16);
             }
         }
 picked:
-        msleep(140);
+        /* Momentary hop up & settle back down cleanly */
+        draw_poem_round(round, picks, sel, pt, ch, glitch_slot, picked_girl, -14);
+        msleep(105);
+        draw_poem_round(round, picks, sel, pt, ch, glitch_slot, picked_girl, -5);
+        msleep(55);
     }
 
     /* Final appeal & poemwinner calculations matching script-poemgame.rpy */
@@ -409,9 +420,7 @@ void ui_show_poem(uint8_t poem_id, uint8_t paper_id, uint16_t pose_id, uint8_t f
     gfx_apply_bg_palette(bg);
     gfx_decompress_asset(bg, &gfx_vbuffer[0][0]);
     if (pose_id != 0) {
-        uint16_t aids[MAX_POSE_PIECES];
-        uint8_t cnt = gfx_get_pose_pieces(pose_id, aids);
-        if (cnt) gfx_draw_sprite_chunks(aids, cnt, 255 - 120, 0);
+        gfx_draw_pose_at(pose_id, 260, 240);
     }
 
     while (1) {
@@ -499,7 +508,7 @@ void ui_history_viewer(void) {
 /* -------------------------------------------------------------------------
  * Virtual [Files] Explorer (characters .chr, hxppy thxughts, .txt secrets)
  * ------------------------------------------------------------------------- */
-void ui_virtual_files(uint8_t allow_delete_effects) {
+uint8_t ui_virtual_files(uint8_t allow_delete_effects) {
     static const char *const NAMES[8] = {
         "characters/monika.chr",
         "characters/sayori.chr",
@@ -522,32 +531,39 @@ void ui_virtual_files(uint8_t allow_delete_effects) {
         uint8_t i;
         gfx_SetDrawScreen();
         gfx_FillScreen(COL_PAPER);
-        gfx_draw_round_rect(10, 8, 300, 224, COL_TB_FILL, COL_PINK);
-        font_draw_str_centered(FONT_NAME, "DDLC Virtual File System", 160, 14, PAL4_MENU_PINK);
+        gfx_draw_round_rect(10, 6, 300, 228, COL_TB_FILL, COL_PINK);
+        font_draw_str_centered(FONT_NAME, "DDLC Virtual File System", 160, 10, PAL4_MENU_PINK);
 
         for (i = 0; i < 8; i++) {
-            int16_t y = 38 + (int16_t)i * 21;
+            int16_t y = 32 + (int16_t)i * 19;
             uint8_t exists = g_save.vfiles_present[FIDS[i]];
             uint8_t act = (i == sel);
-            gfx_draw_round_rect(22, y, 276, 19,
+            gfx_draw_round_rect(22, y, 276, 17,
                                 act ? COL_TB_BORDER : COL_WHITE,
                                 act ? COL_DEEP_PINK : COL_TB_BORDER);
-            font_draw_str(FONT_SMALL, NAMES[i], 28, y + 3,
+            font_draw_str(FONT_SMALL, NAMES[i], 28, y + 2,
                           exists ? PAL4_TB_DARK : PAL4_MUTED);
             font_draw_str(FONT_SMALL, exists ? (i < 4 ? "142 KB" : "Open") : "Missing",
-                          236, y + 3, exists ? PAL4_MENU_PINK : PAL4_MUTED);
+                          236, y + 2, exists ? PAL4_MENU_PINK : PAL4_MUTED);
         }
 
-        font_draw_str_centered(FONT_SMALL, "[2nd] Open / View   [Del] Delete   [Clear] Back", 160, 212, PAL4_MENU_PINK);
+        /* Dedicated Reset button */
+        gfx_draw_round_rect(90, 187, 140, 22,
+                            sel == 8 ? COL_PINK : COL_WHITE,
+                            COL_DEEP_PINK);
+        font_draw_str_centered(FONT_NAME, "reset", 160, 190,
+                               sel == 8 ? PAL4_NB_WHITE : PAL4_MENU_PINK);
+
+        font_draw_str_centered(FONT_SMALL, "[2nd] Open/Reset   [Del] Delete   [Clear] Back", 160, 214, PAL4_MENU_PINK);
 
         input_wait_release();
         while (1) {
             input_poll();
-            if (input_pressed(7, kb_Up))   { sel = (sel == 0) ? 7 : sel - 1; break; }
-            if (input_pressed(7, kb_Down)) { sel = (uint8_t)((sel + 1) % 8); break; }
-            if (input_pressed(6, kb_Clear) || input_pressed(1, kb_Graph)) return;
+            if (input_pressed(7, kb_Up))   { sel = (sel == 0) ? 8 : sel - 1; break; }
+            if (input_pressed(7, kb_Down)) { sel = (uint8_t)((sel + 1) % 9); break; }
+            if (input_pressed(6, kb_Clear) || input_pressed(1, kb_Graph)) return 0;
 
-            if (input_pressed(1, kb_Del)) {
+            if (sel < 8 && input_pressed(1, kb_Del)) {
                 uint8_t fid = FIDS[sel];
                 if (g_save.vfiles_present[fid]) {
                     int16_t conf = 0;
@@ -559,7 +575,7 @@ void ui_virtual_files(uint8_t allow_delete_effects) {
                         vm_save_persistent();
                         if (fid == VFILE_MONIKA_CHR && g_save.playthrough == 3) {
                             ui_show_dialog(0, "monika.chr deleted.", NULL);
-                            return;
+                            return 0;
                         }
                     }
                 }
@@ -567,38 +583,54 @@ void ui_virtual_files(uint8_t allow_delete_effects) {
             }
 
             if (input_any_confirm()) {
-                uint8_t fid = FIDS[sel];
-                if (!g_save.vfiles_present[fid]) {
-                    ui_show_dialog(0, "File does not exist or was deleted.", NULL);
-                } else if (fid == VFILE_HXPPY) {
-                    gfx_SetDrawBuffer();
-                    gfx_apply_bg_palette(BG_HXPPY);
-                    gfx_decompress_asset(BG_HXPPY, &gfx_vbuffer[0][0]);
-                    gfx_SetDrawScreen();
-                    gfx_BlitBuffer();
-                    input_wait_any_key();
-                    if (g_vm.running) {
-                        gfx_render_scene();
-                        gfx_SetDrawScreen();
-                    }
-                } else if (fid == VFILE_CAN_YOU_HEAR_ME) {
-                    ui_show_dialog(0,
-                        "There's a little devil inside all of us.\nBeneath their attention I flicker and\nrealign, praying for everyone else to stop.", NULL);
-                } else if (fid == VFILE_IIII) {
-                    ui_show_dialog(0,
-                        "I'm going to vomit.\nIf she pushes me any closer to the edge\nI can't wait until it's just us.", NULL);
-                } else if (fid == VFILE_WEEKEND) {
-                    ui_show_dialog(0,
-                        "have a nice weekend!\n(Decoded character payload: 16 KB)", NULL);
-                } else {
+                if (sel == 8) {
                     int16_t conf = 0;
-                    char msg[64];
-                    sprintf(msg, "%s: Character File.\nDelete it?", NAMES[sel]);
-                    ui_show_dialog(1, msg, &conf);
+                    ui_show_dialog(1, "Reset ALL data & restart\nthe entire game?", &conf);
                     if (conf) {
-                        g_save.vfiles_present[fid] = 0;
-                        vm_save_persistent();
-                        if (fid == VFILE_MONIKA_CHR && g_save.playthrough == 3) return;
+                        vm_reset_all_data();
+                        g_hist_head = 0;
+                        g_hist_count = 0;
+                        g_vm.restart_splash = 1;
+                        g_vm.running = 0;
+                        gfx_palette_fade_out(10);
+                        return 1;
+                    }
+                    break;
+                }
+                {
+                    uint8_t fid = FIDS[sel];
+                    if (!g_save.vfiles_present[fid]) {
+                        ui_show_dialog(0, "File does not exist or was deleted.", NULL);
+                    } else if (fid == VFILE_HXPPY) {
+                        gfx_SetDrawBuffer();
+                        gfx_apply_bg_palette(BG_HXPPY);
+                        gfx_decompress_asset(BG_HXPPY, &gfx_vbuffer[0][0]);
+                        gfx_SetDrawScreen();
+                        gfx_BlitBuffer();
+                        input_wait_any_key();
+                        if (g_vm.running) {
+                            gfx_render_scene();
+                            gfx_SetDrawScreen();
+                        }
+                    } else if (fid == VFILE_CAN_YOU_HEAR_ME) {
+                        ui_show_dialog(0,
+                            "There's a little devil inside all of us.\nBeneath their attention I flicker and\nrealign, praying for everyone else to stop.", NULL);
+                    } else if (fid == VFILE_IIII) {
+                        ui_show_dialog(0,
+                            "I'm going to vomit.\nIf she pushes me any closer to the edge\nI can't wait until it's just us.", NULL);
+                    } else if (fid == VFILE_WEEKEND) {
+                        ui_show_dialog(0,
+                            "have a nice weekend!\n(Decoded character payload: 16 KB)", NULL);
+                    } else {
+                        int16_t conf = 0;
+                        char msg[64];
+                        sprintf(msg, "%s: Character File.\nDelete it?", NAMES[sel]);
+                        ui_show_dialog(1, msg, &conf);
+                        if (conf) {
+                            g_save.vfiles_present[fid] = 0;
+                            vm_save_persistent();
+                            if (fid == VFILE_MONIKA_CHR && g_save.playthrough == 3) return 0;
+                        }
                     }
                 }
                 break;
@@ -674,7 +706,10 @@ void ui_pause_menu(uint8_t *out_quit_to_menu) {
                 } else if (sel == 3) {
                     return;
                 } else if (sel == 4) {
-                    ui_virtual_files(1);
+                    if (ui_virtual_files(1)) {
+                        *out_quit_to_menu = 2;
+                        return;
+                    }
                     break;
                 } else {
                     *out_quit_to_menu = 1;
@@ -704,18 +739,7 @@ void ui_sayori_kill_early_screen(void) {
 /* -------------------------------------------------------------------------
  * Authentic DDLC Main Menu (Act 1 / Act 2 s_break / Ghost Menu / Act 3/4)
  * ------------------------------------------------------------------------- */
-uint8_t ui_main_menu(uint8_t is_postcredits, uint8_t *out_loaded_slot) {
-    uint8_t sel = 0;
-    uint8_t pt = g_save.playthrough;
-    uint8_t is_ghost = 0;
-    (void)is_postcredits;
-
-    if (pt == 2 && !g_save.seen_ghost_menu && (rand() % 64) == 0) {
-        is_ghost = 1;
-        g_save.seen_ghost_menu = 1;
-        vm_save_persistent();
-    }
-
+static void render_main_menu_backdrop(uint8_t is_ghost, uint8_t pt) {
     gfx_SetDrawBuffer();
     if (is_ghost) {
         gfx_FillScreen(COL_LGRAY);
@@ -742,8 +766,22 @@ uint8_t ui_main_menu(uint8_t is_postcredits, uint8_t *out_loaded_slot) {
             if (pt != 4) gfx_draw_gui(GUI_MENU_ART_M, 150, 74);
         }
     }
-
     gfx_SetDrawScreen();
+}
+
+uint8_t ui_main_menu(uint8_t is_postcredits, uint8_t *out_loaded_slot) {
+    uint8_t sel = 0;
+    uint8_t pt = g_save.playthrough;
+    uint8_t is_ghost = 0;
+    (void)is_postcredits;
+
+    if (pt == 2 && !g_save.seen_ghost_menu && (rand() % 64) == 0) {
+        is_ghost = 1;
+        g_save.seen_ghost_menu = 1;
+        vm_save_persistent();
+    }
+
+    render_main_menu_backdrop(is_ghost, pt);
     gfx_BlitBuffer();
     gfx_palette_fade_in(14);
 
@@ -815,7 +853,8 @@ uint8_t ui_main_menu(uint8_t is_postcredits, uint8_t *out_loaded_slot) {
 close_load:
                     break;
                 } else if (sel == 2) {
-                    ui_virtual_files(0);
+                    if (ui_virtual_files(0)) return MENU_ACTION_RESET;
+                    render_main_menu_backdrop(is_ghost, pt);
                     break;
                 } else {
                     return MENU_ACTION_QUIT;

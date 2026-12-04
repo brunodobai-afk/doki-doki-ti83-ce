@@ -114,6 +114,8 @@ int main(void) {
 
             if (act == MENU_ACTION_QUIT) {
                 goto clean_exit;
+            } else if (act == MENU_ACTION_RESET) {
+                break;
             } else if (act == MENU_ACTION_LOAD_SLOT) {
                 if (vm_load_slot(slot) == 0) {
                     vm_run();

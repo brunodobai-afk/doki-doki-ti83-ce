@@ -498,17 +498,14 @@ static void get_transform_anchor(uint8_t xf, int16_t *x_out, int16_t *y_out, uin
         uint8_t pos = xf % 10;
         /* Columns 11, 21, 22, 31, 32, 33, 41, 42, 43, 44 mapped cleanly onto 320px */
         static const int16_t x_tbl[10] = {
-            160,         /* 11 */
-            88,  232,    /* 21, 22 */
-            60,  160, 260, /* 31, 32, 33 */
-            48,  122, 198, 272 /* 41, 42, 43, 44 */
+            160,            /* 11 */
+            80,  240,       /* 21, 22 */
+            50,  160, 270,  /* 31, 32, 33 */
+            42,  120, 200, 278 /* 41, 42, 43, 44 */
         };
         x = x_tbl[pos];
-        if (grp == 1) y = 236;       /* f* */
-        else if (grp == 4) y = 237;  /* h* */
-        else if (grp == 5) y = 234;  /* hf* */
-        else if (grp == 3) y = 244;  /* s* */
-        else if (grp == 6) y = 247;  /* d* */
+        if (grp == 1 || grp == 5) y = 236; /* f*, hf* */
+        else if (grp == 3) y = 246;        /* s* */
     } else {
         switch (xf) {
             case XF_FACE:     x = 160; y = 240; *is_zoom = 1; break;
@@ -537,18 +534,34 @@ void gfx_scene_reset(void) {
 
 void gfx_scene_set_char(uint8_t ch_id, uint16_t pose_id, uint8_t xf, int8_t zorder) {
     uint8_t slot;
+    uint8_t was_active;
     if (ch_id < CH_SAYORI || ch_id > CH_YURI) return;
     slot = ch_id - CH_SAYORI;
+    was_active = g_scene.chars[slot].active;
     g_scene.chars[slot].active = 1;
     if (pose_id != 0) g_scene.chars[slot].pose_id = pose_id;
-    g_scene.chars[slot].transform_id = xf;
-    g_scene.chars[slot].zorder = zorder;
+    if (xf == XF_KEEP) {
+        if (!was_active) g_scene.chars[slot].transform_id = XF_CENTER;
+    } else {
+        g_scene.chars[slot].transform_id = xf;
+    }
+    if (zorder == -127) {
+        if (!was_active) g_scene.chars[slot].zorder = 2;
+    } else {
+        g_scene.chars[slot].zorder = zorder;
+    }
     g_scene.chars[slot].x_off = 0;
     g_scene.chars[slot].y_off = 0;
+    g_scene.chars[slot].hop_timer = 0;
     if (xf == XF_HOP || (xf >= XF_H11 && xf <= XF_HF44)) {
         g_scene.chars[slot].hop_timer = 1;
+        g_scene.chars[slot].y_off = -7;
+    } else if (xf == XF_DIP || (xf >= XF_D11 && xf <= XF_D44)) {
+        g_scene.chars[slot].hop_timer = 2;
+        g_scene.chars[slot].y_off = 7;
     } else if (xf == XF_PANIC) {
         g_scene.chars[slot].hop_timer = 2;
+        g_scene.chars[slot].y_off = 5;
     }
 }
 
@@ -561,6 +574,8 @@ void gfx_scene_hide_char(uint8_t ch_id, uint8_t xf) {
 void gfx_scene_show_ovl(uint8_t ovl_id, uint8_t xf, int8_t zorder) {
     uint8_t i;
     int8_t free_idx = -1;
+    if (xf == XF_KEEP) xf = XF_CENTER;
+    if (zorder == -127) zorder = 2;
     for (i = 0; i < MAX_ACTIVE_OVLS; i++) {
         if (g_scene.ovls[i].active && g_scene.ovls[i].ovl_id == ovl_id) {
             g_scene.ovls[i].transform_id = xf;
@@ -750,14 +765,14 @@ static void draw_fullscreen_bg_ovl(uint8_t bg_id) {
     gfx_decompress_asset((uint16_t)bg_id, &gfx_vbuffer[0][0]);
 }
 
-static void draw_char_slot(const CharSlot *cs) {
+static void draw_pose_anchored(uint16_t pose_id, int16_t ax, int16_t ay, uint8_t is_zoom, uint8_t xf_id) {
     uint16_t aids[MAX_POSE_PIECES];
-    uint8_t cnt, i, is_zoom = 0;
-    int16_t ax, ay, ox, oy;
+    uint8_t cnt, i;
+    int16_t ox, oy;
     uint16_t min_dx = 999, max_xw = 0, max_yh = 0;
 
-    if (!cs->active || cs->pose_id == 0) return;
-    cnt = gfx_get_pose_pieces(cs->pose_id, aids);
+    if (pose_id == 0) return;
+    cnt = gfx_get_pose_pieces(pose_id, aids);
     if (!cnt) return;
 
     for (i = 0; i < cnt; i++) {
@@ -769,27 +784,18 @@ static void draw_char_slot(const CharSlot *cs) {
         if (yh > max_yh) max_yh = yh;
     }
 
-    get_transform_anchor(cs->transform_id, &ax, &ay, &is_zoom);
-    ax += cs->x_off;
-    ay += cs->y_off;
-
     if (max_xw > 240) {
-        /* Full 320x240 special character art (e.g. yuri/eyes1) */
         ox = 0;
         oy = 0;
     } else if (min_dx == 0 && max_xw < 230) {
-        /* Full-body cutout (e.g. sayori/end-glitch, monika/g1..g4) */
         ox = ax - (int16_t)(max_xw / 2);
         oy = ay - (int16_t)max_yh;
+    } else if (is_zoom) {
+        ox = ax - 240;
+        oy = (xf_id == XF_FACE_LOW) ? -45 : -78;
     } else {
-        /* Standard 240x240 Ren'Py composite sprite space */
-        if (is_zoom) {
-            ox = ax - 240;
-            oy = ay - 260;
-        } else {
-            ox = ax - 120;
-            oy = ay - 240;
-        }
+        ox = ax - 120;
+        oy = ay - 240;
     }
 
     if (is_zoom && max_xw <= 240) {
@@ -802,6 +808,18 @@ static void draw_char_slot(const CharSlot *cs) {
     } else {
         gfx_draw_sprite_chunks(aids, cnt, ox, oy);
     }
+}
+
+void gfx_draw_pose_at(uint16_t pose_id, int16_t ax, int16_t ay) {
+    draw_pose_anchored(pose_id, ax, ay, 0, XF_CENTER);
+}
+
+static void draw_char_slot(const CharSlot *cs) {
+    uint8_t is_zoom = 0;
+    int16_t ax, ay;
+    if (!cs->active || cs->pose_id == 0) return;
+    get_transform_anchor(cs->transform_id, &ax, &ay, &is_zoom);
+    draw_pose_anchored(cs->pose_id, ax + cs->x_off, ay + cs->y_off, is_zoom, cs->transform_id);
 }
 
 static void draw_ovl_slot(const OvlSlot *os) {
@@ -1148,6 +1166,26 @@ void gfx_present_scene(uint8_t trans_id) {
 
     if (g_scene.tear_on) gfx_apply_tear_to_vram();
     if (g_scene.console_visible) gfx_draw_console();
+
+    /* Complete one-shot hop/dip bounce so characters land cleanly back at ground level */
+    {
+        uint8_t i, need_land = 0;
+        for (i = 0; i < 4; i++) {
+            if (g_scene.chars[i].active && g_scene.chars[i].hop_timer) {
+                g_scene.chars[i].hop_timer = 0;
+                g_scene.chars[i].y_off = 0;
+                need_land = 1;
+            }
+        }
+        if (need_land && !g_last_fade_black) {
+            msleep(105);
+            gfx_render_scene();
+            gfx_SetDrawScreen();
+            gfx_BlitBuffer();
+            if (g_scene.tear_on) gfx_apply_tear_to_vram();
+            if (g_scene.console_visible) gfx_draw_console();
+        }
+    }
 }
 
 void gfx_tick_effects(uint8_t frame) {

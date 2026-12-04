@@ -885,6 +885,11 @@ redraw_loop:
             if ((input_pressed(1, kb_Trace) && qm) || input_pressed(6, kb_Clear)) {
                 uint8_t quit_m = 0;
                 ui_pause_menu(&quit_m);
+                if (quit_m == 2) {
+                    g_vm.restart_splash = 1;
+                    g_vm.running = 0;
+                    return;
+                }
                 if (quit_m) {
                     g_vm.quit_to_menu = 1;
                     g_vm.running = 0;
@@ -894,7 +899,11 @@ redraw_loop:
                 goto redraw_page;
             }
             if (input_pressed(1, kb_Graph) && qm) {
-                ui_virtual_files(1);
+                if (ui_virtual_files(1)) {
+                    g_vm.restart_splash = 1;
+                    g_vm.running = 0;
+                    return;
+                }
                 goto redraw_page;
             }
 
@@ -1329,13 +1338,18 @@ void vm_run(void) {
                         input_poll();
                         if (input_any_confirm()) break;
                         if (input_pressed(1, kb_Graph)) {
-                            ui_virtual_files(1);
+                            if (ui_virtual_files(1)) {
+                                g_vm.restart_splash = 1;
+                                g_vm.running = 0;
+                                return;
+                            }
                             gfx_restore_from_buffer();
                             if (!g_save.vfiles_present[VFILE_MONIKA_CHR]) break;
                         }
                         if (input_pressed(1, kb_Trace) || input_pressed(6, kb_Clear)) {
                             uint8_t qm = 0;
                             ui_pause_menu(&qm);
+                            if (qm == 2) { g_vm.restart_splash = 1; g_vm.running = 0; return; }
                             if (qm) { g_vm.quit_to_menu = 1; g_vm.running = 0; return; }
                             gfx_restore_from_buffer();
                         }
