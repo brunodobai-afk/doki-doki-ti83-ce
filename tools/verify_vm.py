@@ -499,11 +499,11 @@ def run_sim_vm(start_lbl_name, route='sayori', delete_monika_in_act3=True, clear
 for route in ('sayori', 'natsuki', 'yuri'):
     r = run_sim_vm('start', route=route, pt_init=0)
     print(f"   Act 1 ({route:7s} route): says={r['says']}, poems_viewed={r['poems']}, next_pt={r['playthrough']}")
-    assert r['playthrough'] == 1 and r['says'] > 1500
+    assert r['playthrough'] == 1 and r['says'] > 1500 and r['poems'] >= 10
 
 r2 = run_sim_vm('start', route='yuri', pt_init=1)
 print(f"   Act 2 (start pt=1 -> ch10 -> ch23): says={r2['says']}, poems_viewed={r2['poems']}, pt={r2['playthrough']}, autoload={r2['autoload']}")
-assert r2['says'] > 1500 and r2['playthrough'] == 3 and r2['autoload'] == 'ch30_main'
+assert r2['says'] > 1500 and r2['playthrough'] == 3 and r2['autoload'] == 'ch30_main' and r2['poems'] >= 5
 
 r3 = run_sim_vm('start', route='yuri', pt_init=3, delete_monika_in_act3=True)
 print(f"   Act 3 (Just Monika -> delete monika.chr -> end): topics_visited={r3['topics']}/55, says={r3['says']}, next_pt={r3['playthrough']}")

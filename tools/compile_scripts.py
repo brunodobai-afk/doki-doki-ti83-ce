@@ -496,11 +496,11 @@ def compile_cond_str(s):
 
 # Transform string -> XF_* ID
 def parse_transform(at_list):
-    if not at_list: return OP['XF_CENTER']
+    if not at_list: return OP['XF_KEEP']
     t = str(at_list[0]).split('(')[0].strip()
+    if t == 'face' and 'y=' in str(at_list[0]): return OP['XF_FACE_LOW']
     key = 'XF_' + t.upper()
     if key in OP: return OP[key]
-    if t == 'face' and 'y=' in str(at_list[0]): return OP['XF_FACE_LOW']
     if t == 'n_cg2_wiggle_loop': return OP['XF_WIGGLE_LOOP']
     if t == 'n_cg2_wiggle': return OP['XF_WIGGLE']
     return OP['XF_CENTER']
@@ -723,8 +723,9 @@ def compile_stmt_list(stmts, in_init=False, allow_split=True):
             expr = str(im[1]) if im and len(im) > 1 and im[1] else ''
             alias = str(im[2]) if im and len(im) > 2 and im[2] else ''
             at_l = im[3] if im and len(im) > 3 else []
-            zorder = int(im[5]) if im and len(im) > 5 and im[5] is not None else 2
-            zorder = max(-120, min(120, zorder))
+            zorder = int(im[5]) if im and len(im) > 5 and im[5] is not None else -127
+            if zorder != -127:
+                zorder = max(-120, min(120, zorder))
             xf = parse_transform(at_l)
             # Check character vs overlay
             if spec == 'natsuki mouth':
@@ -1108,24 +1109,24 @@ def compile_python_block(src):
         if l.startswith('nextscene = '):
             m_pw = re.search(r'poemwinner\[(\d+)\]', l)
             pw_idx = int(m_pw.group(1)) if m_pw else 0
-            # Compute dynamic nextscene string IDs in VM!
-            if '_exclusive_' in l:
-                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 6, pw_idx]) # excl1
+            # Match specific targets BEFORE general substrings ('_s_end' before '_s_', '_ch22' before '_exclusive2_', etc.)
+            if 'yuri_exclusive2_' in l and '_ch22' in l:
+                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 8, 0])
             elif '_exclusive2_' in l:
-                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 7, pw_idx]) # excl2
-            elif 'yuri_exclusive2_' in l:
-                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 8, 0]) # yuri excl2 ch22
-            elif '_s_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 9, 0])
-            elif '_n_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 10, 0])
-            elif '_y_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 11, 0])
+                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 7, pw_idx])
+            elif '_exclusive_' in l:
+                cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 6, pw_idx])
             elif '_m_start' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 12, 0])
             elif '_s_end' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 13, 0])
             elif '_n_end' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 14, 0])
             elif '_y_end' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 15, 0])
             elif '_m_end' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 16, 0])
-            elif 'm_' in l and 'm2_' not in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 17, pw_idx])
+            elif '_s_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 9, 0])
+            elif '_n_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 10, 0])
+            elif '_y_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 11, 0])
             elif 'm2_yuri_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 18, 0])
             elif 'm2_' in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 19, pw_idx])
+            elif 'm_' in l and 'm2_' not in l: cur_buf.extend([OP['OP_SET_STR'], OP['STR_NEXTSCENE'], 17, pw_idx])
             continue
         if l.startswith('if all('):
             cur_buf.extend([OP['OP_SET_VAR'], OP['V_CLEARALL'], OP['EX_ALL_CLEAR'], OP['EX_END']]); continue
